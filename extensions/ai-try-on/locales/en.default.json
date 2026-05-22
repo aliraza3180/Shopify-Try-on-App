@@ -1,0 +1,15 @@
+{
+  "ai_tryon": {
+    "heading": "Virtual Try-On",
+    "subheading": "See how this looks on you before you buy",
+    "upload": "Upload Your Photo",
+    "try_on": "Try On",
+    "loading": "Creating your try-on preview…",
+    "result_badge": "AI Generated",
+    "try_another": "Try Another Photo",
+    "change_photo": "Change photo",
+    "drop_hint": "or drag & drop — JPG, PNG, WebP up to 10 MB",
+    "error_default": "Something went wrong. Please try again.",
+    "try_again": "Try Again"
+  }
+}

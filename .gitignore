@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+
+# Build output
+dist/
+build/
+web/frontend/dist/
+
+# Shopify CLI local state
+.shopify/
+
+# Runtime data
+*.log
+web/database.sqlite
+web/uploads/
+web/public/results/
+
+# OS
+.DS_Store
+Thumbs.db

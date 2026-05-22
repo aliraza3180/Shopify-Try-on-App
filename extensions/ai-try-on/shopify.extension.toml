@@ -1,0 +1,52 @@
+api_version = "2025-01"
+
+[[extensions]]
+name = "AI Virtual Try-On"
+handle = "ai-try-on"
+
+uid = "b73355dd-a6e8-52fb-68a8-8e7f3bfb27740a57feb3"
+
+type = "theme"
+
+  [extensions.settings]
+    [[extensions.settings.fields]]
+      key = "heading_text"
+      type = "single_line_text_field"
+      label = "Heading"
+      default = "Virtual Try-On"
+
+    [[extensions.settings.fields]]
+      key = "subheading_text"
+      type = "single_line_text_field"
+      label = "Subheading"
+      default = "See how this looks on you before you buy"
+
+    [[extensions.settings.fields]]
+      key = "button_text"
+      type = "single_line_text_field"
+      label = "Try-On Button Text"
+      default = "Try On"
+
+    [[extensions.settings.fields]]
+      key = "upload_text"
+      type = "single_line_text_field"
+      label = "Upload Button Text"
+      default = "Upload Your Photo"
+
+    [[extensions.settings.fields]]
+      key = "loading_text"
+      type = "single_line_text_field"
+      label = "Loading Text"
+      default = "Creating your try-on preview…"
+
+    [[extensions.settings.fields]]
+      key = "accent_color"
+      type = "color"
+      label = "Accent Color"
+      default = "#5C6AC4"
+
+    [[extensions.settings.fields]]
+      key = "backend_url"
+      type = "single_line_text_field"
+      label = "Backend API URL (your app URL)"
+      default = "https://example.com"

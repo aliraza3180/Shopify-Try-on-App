@@ -1,0 +1,549 @@
+{% comment %}
+  AI Virtual Try-On – Theme App Extension Block
+  Renders on product pages. Lets customers upload their photo,
+  automatically grabs the product image, sends both to the
+  backend Gemini endpoint, and displays the generated result.
+{% endcomment %}
+
+{% assign accent = block.settings.accent_color | default: '#5C6AC4' %}
+
+<div
+  id="ai-tryon-{{ block.id }}"
+  class="vto"
+  data-product-image="{{ product.featured_image | image_url: width: 800 }}"
+  data-product-title="{{ product.title | escape }}"
+  data-backend="{{ block.settings.backend_url | default: '' }}"
+  data-proxy="{{ app.proxy_url | default: '' }}"
+>
+  <!-- ───────── STATE: idle — upload prompt ───────── -->
+  <div class="vto__state" data-state="idle">
+    <div class="vto__header">
+      <h3 class="vto__title">{{ block.settings.heading_text }}</h3>
+      <p class="vto__subtitle">{{ block.settings.subheading_text }}</p>
+    </div>
+
+    <div class="vto__dropzone" id="vto-dropzone-{{ block.id }}">
+      <div class="vto__dropzone-inner">
+        <svg class="vto__upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>
+          <path d="M12 12v9"/>
+          <path d="m16 16-4-4-4 4"/>
+        </svg>
+        <label class="vto__upload-label" for="vto-file-{{ block.id }}">
+          {{ block.settings.upload_text }}
+        </label>
+        <span class="vto__upload-hint">or drag & drop — JPG, PNG, WebP up to 10 MB</span>
+      </div>
+      <input
+        type="file"
+        id="vto-file-{{ block.id }}"
+        class="vto__file-input"
+        accept="image/jpeg,image/png,image/webp"
+      />
+    </div>
+  </div>
+
+  <!-- ───────── STATE: preview — confirm before generating ───────── -->
+  <div class="vto__state" data-state="preview" hidden>
+    <div class="vto__preview-grid">
+      <div class="vto__card">
+        <span class="vto__card-label">Your Photo</span>
+        <div class="vto__card-img-wrap">
+          <img class="vto__card-img" data-role="user-thumb" src="" alt="Your photo" width="200" height="267" />
+        </div>
+      </div>
+
+      <div class="vto__arrow">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+        </svg>
+      </div>
+
+      <div class="vto__card">
+        <span class="vto__card-label">Product</span>
+        <div class="vto__card-img-wrap">
+          <img
+            class="vto__card-img"
+            data-role="product-thumb"
+            src="{{ product.featured_image | image_url: width: 400 }}"
+            alt="{{ product.title | escape }}"
+            width="200"
+            height="267"
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="vto__actions">
+      <button class="vto__btn vto__btn--primary" data-action="generate" type="button">
+        <svg class="vto__btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+        </svg>
+        {{ block.settings.button_text }}
+      </button>
+      <button class="vto__btn vto__btn--ghost" data-action="change-photo" type="button">
+        Change photo
+      </button>
+    </div>
+  </div>
+
+  <!-- ───────── STATE: loading ───────── -->
+  <div class="vto__state" data-state="loading" hidden>
+    <div class="vto__loader">
+      <div class="vto__loader-shimmer"></div>
+      <div class="vto__loader-content">
+        <div class="vto__spinner"></div>
+        <p class="vto__loader-text">{{ block.settings.loading_text }}</p>
+        <p class="vto__loader-sub">This may take 15–30 seconds</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────── STATE: result ───────── -->
+  <div class="vto__state" data-state="result" hidden>
+    <span class="vto__result-badge">AI Generated</span>
+    <div class="vto__result-wrap">
+      <img class="vto__result-img" data-role="result" src="" alt="Virtual try-on result" width="480" height="640" />
+    </div>
+    <div class="vto__actions">
+      <button class="vto__btn vto__btn--primary" data-action="restart" type="button">
+        Try Another Photo
+      </button>
+    </div>
+  </div>
+
+  <!-- ───────── STATE: error ───────── -->
+  <div class="vto__state" data-state="error" hidden>
+    <div class="vto__error-box">
+      <svg class="vto__error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <p class="vto__error-msg" data-role="error-msg">Something went wrong.</p>
+      <button class="vto__btn vto__btn--primary" data-action="retry" type="button">
+        Try Again
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================================= -->
+<!-- STYLES                                                                  -->
+<!-- ======================================================================= -->
+<style>
+  /* ── container ── */
+  .vto {
+    --accent: {{ accent }};
+    --accent-light: {{ accent }}1a;
+    --radius: 12px;
+    --radius-sm: 8px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    border: 1px solid #e3e3e3;
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    margin: 20px 0;
+    background: #fff;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* only the active state is visible */
+  .vto__state[hidden] { display: none !important; }
+
+  /* ── header ── */
+  .vto__header { text-align: center; margin-bottom: 24px; }
+  .vto__title {
+    font-size: 20px; font-weight: 650; color: #1a1a1a;
+    margin: 0 0 6px; line-height: 1.3;
+  }
+  .vto__subtitle {
+    font-size: 14px; color: #6b6b6b; margin: 0; line-height: 1.5;
+  }
+
+  /* ── dropzone ── */
+  .vto__dropzone {
+    border: 2px dashed #d0d0d0;
+    border-radius: var(--radius);
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+  }
+  .vto__dropzone:hover,
+  .vto__dropzone.vto__dropzone--over {
+    border-color: var(--accent);
+    background: var(--accent-light);
+  }
+  .vto__dropzone-inner { pointer-events: none; }
+  .vto__upload-icon {
+    width: 40px; height: 40px; color: #9a9a9a;
+    margin-bottom: 12px;
+  }
+  .vto__dropzone:hover .vto__upload-icon,
+  .vto__dropzone.vto__dropzone--over .vto__upload-icon {
+    color: var(--accent);
+  }
+  .vto__upload-label {
+    display: block;
+    font-size: 15px; font-weight: 600; color: var(--accent);
+    cursor: pointer; margin-bottom: 4px;
+    pointer-events: auto;
+  }
+  .vto__upload-hint {
+    display: block; font-size: 12px; color: #9a9a9a;
+  }
+  .vto__file-input {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; cursor: pointer;
+  }
+
+  /* ── preview grid ── */
+  .vto__preview-grid {
+    display: flex; align-items: center; justify-content: center;
+    gap: 16px; margin-bottom: 24px; flex-wrap: wrap;
+  }
+  .vto__card { text-align: center; flex: 1 1 140px; max-width: 200px; }
+  .vto__card-label {
+    display: block; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    color: #8a8a8a; margin-bottom: 8px;
+  }
+  .vto__card-img-wrap {
+    border-radius: var(--radius-sm);
+    overflow: hidden; border: 1px solid #e3e3e3;
+    aspect-ratio: 3/4; background: #f7f7f7;
+  }
+  .vto__card-img {
+    display: block; width: 100%; height: 100%;
+    object-fit: cover;
+  }
+  .vto__arrow {
+    flex: 0 0 auto; display: flex; align-items: center;
+  }
+  .vto__arrow svg { width: 28px; height: 28px; color: #c0c0c0; }
+
+  /* ── buttons ── */
+  .vto__actions {
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .vto__btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 8px; border: none; border-radius: var(--radius-sm);
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    padding: 13px 32px; transition: all 0.15s; line-height: 1;
+  }
+  .vto__btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .vto__btn-icon { width: 18px; height: 18px; }
+  .vto__btn--primary {
+    background: var(--accent); color: #fff; width: 100%; max-width: 320px;
+  }
+  .vto__btn--primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .vto__btn--ghost {
+    background: none; color: #6b6b6b; padding: 8px 16px; font-weight: 500;
+  }
+  .vto__btn--ghost:hover { color: var(--accent); }
+
+  /* ── loader ── */
+  .vto__loader {
+    position: relative; min-height: 260px;
+    border-radius: var(--radius); overflow: hidden;
+    background: #f5f5f5;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .vto__loader-shimmer {
+    position: absolute; inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255,255,255,0.6) 50%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+    animation: vto-shimmer 1.8s ease-in-out infinite;
+  }
+  @keyframes vto-shimmer {
+    0%   { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  .vto__loader-content {
+    position: relative; text-align: center; z-index: 1;
+  }
+  .vto__spinner {
+    width: 36px; height: 36px;
+    border: 3px solid #ddd; border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: vto-spin 0.75s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes vto-spin { to { transform: rotate(360deg); } }
+  .vto__loader-text {
+    font-size: 15px; font-weight: 600; color: #333; margin: 0 0 4px;
+  }
+  .vto__loader-sub {
+    font-size: 13px; color: #888; margin: 0;
+  }
+
+  /* ── result ── */
+  .vto__result-badge {
+    display: inline-block;
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--accent);
+    background: var(--accent-light);
+    padding: 4px 10px; border-radius: 20px;
+    margin-bottom: 16px;
+  }
+  .vto__result-wrap {
+    border-radius: var(--radius); overflow: hidden;
+    border: 1px solid #e3e3e3; margin-bottom: 20px;
+    background: #f7f7f7;
+  }
+  .vto__result-img {
+    display: block; width: 100%; max-width: 480px;
+    margin: 0 auto;
+  }
+
+  /* ── error ── */
+  .vto__error-box {
+    text-align: center; padding: 32px 20px;
+    background: #fef2f2; border-radius: var(--radius);
+  }
+  .vto__error-icon {
+    width: 32px; height: 32px; color: #dc2626; margin-bottom: 12px;
+  }
+  .vto__error-msg {
+    font-size: 14px; color: #991b1b; margin: 0 0 16px; line-height: 1.5;
+  }
+</style>
+
+<!-- ======================================================================= -->
+<!-- JAVASCRIPT                                                              -->
+<!-- ======================================================================= -->
+<script>
+  (function () {
+    var root = document.getElementById('ai-tryon-{{ block.id }}');
+    if (!root) return;
+
+    /* ── DOM refs ── */
+    var fileInput   = root.querySelector('.vto__file-input');
+    var dropzone    = document.getElementById('vto-dropzone-{{ block.id }}');
+    var userThumb   = root.querySelector('[data-role="user-thumb"]');
+    var resultImg   = root.querySelector('[data-role="result"]');
+    var errorMsg    = root.querySelector('[data-role="error-msg"]');
+    var states      = {};
+    root.querySelectorAll('.vto__state').forEach(function (el) {
+      states[el.dataset.state] = el;
+    });
+
+    /* ── State ── */
+    var selectedFile = null;
+
+    /* ── Detect the product image from the page ──
+       Priority:
+       1. data-product-image attribute (set by Liquid)
+       2. The first <img> inside .product__media, .product-single__media,
+          .product-media, [data-product-media-type], or similar wrappers
+       3. First og:image meta tag
+    */
+    function getProductImage() {
+      var fromAttr = root.dataset.productImage;
+      if (fromAttr) return fromAttr;
+
+      var selectors = [
+        '.product__media img',
+        '.product-single__media img',
+        '.product-media img',
+        '[data-product-media-type="image"] img',
+        '.product__main-photos img',
+        '.product-featured-media img',
+        '.product-gallery img'
+      ];
+
+      for (var i = 0; i < selectors.length; i++) {
+        var img = document.querySelector(selectors[i]);
+        if (img && img.currentSrc) return img.currentSrc;
+        if (img && img.src) return img.src;
+      }
+
+      var og = document.querySelector('meta[property="og:image"]');
+      if (og) return og.content;
+
+      return null;
+    }
+
+    /* ── Helpers ── */
+    function goTo(name) {
+      Object.keys(states).forEach(function (k) {
+        states[k].hidden = k !== name;
+      });
+    }
+
+    function buildApiUrl() {
+      var backend = (root.dataset.backend || '').trim();
+      if (backend && backend !== 'https://example.com') {
+        return backend.replace(/\/+$/, '') + '/try-on';
+      }
+
+      var proxy = (root.dataset.proxy || '').trim();
+      if (proxy) return proxy.replace(/\/+$/, '') + '/try-on';
+
+      return window.location.origin + '/apps/ai-tryon/try-on';
+    }
+
+    /* ── File handling (click + drag & drop) ── */
+    function handleFile(file) {
+      if (!file || !file.type.match(/^image\/(jpeg|png|webp)$/)) return;
+      if (file.size > 10 * 1024 * 1024) {
+        showError('Image must be smaller than 10 MB.');
+        return;
+      }
+
+      selectedFile = file;
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        userThumb.src = e.target.result;
+        goTo('preview');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    fileInput.addEventListener('change', function () {
+      handleFile(this.files[0]);
+      this.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach(function (evt) {
+      dropzone.addEventListener(evt, function (e) {
+        e.preventDefault();
+        dropzone.classList.add('vto__dropzone--over');
+      });
+    });
+    ['dragleave', 'drop'].forEach(function (evt) {
+      dropzone.addEventListener(evt, function (e) {
+        e.preventDefault();
+        dropzone.classList.remove('vto__dropzone--over');
+      });
+    });
+    dropzone.addEventListener('drop', function (e) {
+      var dt = e.dataTransfer;
+      if (dt && dt.files && dt.files.length) handleFile(dt.files[0]);
+    });
+
+    /* ── Generate ── */
+    async function generate() {
+      var productImage = getProductImage();
+      if (!selectedFile || !productImage) {
+        showError('Could not find the product image. Please refresh and try again.');
+        return;
+      }
+
+      goTo('loading');
+
+      try {
+        var formData = new FormData();
+        formData.append('userImage', selectedFile);
+        formData.append('productImage', productImage);
+
+        var response = await fetch(buildApiUrl(), {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!response.ok) {
+          var errBody = {};
+          try { errBody = await response.json(); } catch (_) {}
+          var msg = errBody.error || ('Request failed (' + response.status + ')');
+          if (errBody.detail) msg += ' — ' + errBody.detail;
+          throw new Error(msg);
+        }
+
+        var data = await response.json();
+
+        if (!data.resultImage) throw new Error('No image was returned.');
+
+        resultImg.src = data.resultImage;
+        resultImg.onload = function () { goTo('result'); };
+        resultImg.onerror = function () { showError('Failed to load the generated image.'); };
+      } catch (err) {
+        showError(err.message || 'Something went wrong. Please try again.');
+      }
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      goTo('error');
+    }
+
+    function restart() {
+      selectedFile = null;
+      userThumb.src = '';
+      resultImg.src = '';
+      goTo('idle');
+    }
+
+    /* ── Delegate button clicks ── */
+    root.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-action]');
+      if (!btn) return;
+
+      switch (btn.dataset.action) {
+        case 'generate':     generate(); break;
+        case 'change-photo': restart();  break;
+        case 'retry':        restart();  break;
+        case 'restart':      restart();  break;
+      }
+    });
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "AI Virtual Try-On",
+  "target": "section",
+  "templates": ["product"],
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading_text",
+      "label": "Heading",
+      "default": "Virtual Try-On"
+    },
+    {
+      "type": "text",
+      "id": "subheading_text",
+      "label": "Subheading",
+      "default": "See how this looks on you before you buy"
+    },
+    {
+      "type": "text",
+      "id": "button_text",
+      "label": "Try-On Button Text",
+      "default": "Try On"
+    },
+    {
+      "type": "text",
+      "id": "upload_text",
+      "label": "Upload Button Text",
+      "default": "Upload Your Photo"
+    },
+    {
+      "type": "text",
+      "id": "loading_text",
+      "label": "Loading Text",
+      "default": "Creating your try-on preview…"
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "Accent Color",
+      "default": "#5C6AC4"
+    },
+    {
+      "type": "text",
+      "id": "backend_url",
+      "label": "Backend API URL",
+      "info": "Required for Try-On to work. When running 'shopify app dev', use the URL from Partner Dashboard > Your app > App setup > App URL (e.g. https://xxx.trycloudflare.com). Leave as example.com to use app proxy.",
+      "default": "https://example.com"
+    }
+  ]
+}
+{% endschema %}

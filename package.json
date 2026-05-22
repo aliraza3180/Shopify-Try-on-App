@@ -1,0 +1,27 @@
+{
+  "name": "shopify-ai-tryon",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "shopify": "shopify",
+    "build": "shopify app build",
+    "dev": "shopify app dev",
+    "backend": "cd web && node --env-file=../.env index.js",
+    "info": "shopify app info",
+    "deploy": "shopify app deploy",
+    "generate": "shopify app generate"
+  },
+  "workspaces": [
+    "web",
+    "web/frontend"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@shopify/shopify-api": "^11.14.1"
+  },
+  "devDependencies": {
+    "@shopify/app": "^3.58.2",
+    "@shopify/cli": "^3.92.1"
+  }
+}
